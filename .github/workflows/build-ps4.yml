@@ -42,13 +42,16 @@ jobs:
           cd $HOME/zlib
           clang --target=x86_64-pc-freebsd12-elf -O2 -fPIC -isysroot $OO_PS4_TOOLCHAIN -isystem $OO_PS4_TOOLCHAIN/include -c adler32.c crc32.c deflate.c infback.c inffast.c inflate.c inftrees.c trees.c zutil.c compress.c uncompr.c
           llvm-ar rcs $OO_PS4_TOOLCHAIN/lib/libz.a *.o
-      - name: Patch PS4 Makefiles & OpenOrbis AudioIn stub wrapper
+      - name: Patch PS4 Makefiles & OpenOrbis v0.5.4 header wrappers
         working-directory: discordps4
         run: |
           for mf in daemon/Makefile.ps4 app/Makefile.ps4 plugin/Makefile.ps4; do
             sed -i 's|-isystem $(OO_PS4_TOOLCHAIN)/include -isystem $(OO_PS4_TOOLCHAIN)/include/c++/v1|-isysroot $(OO_PS4_TOOLCHAIN) -D_GNU_SOURCE -isystem $(OO_PS4_TOOLCHAIN)/include/c++/v1 -isystem $(OO_PS4_TOOLCHAIN)/include -I$(OO_PS4_TOOLCHAIN)/include/stb|g' "$mf"
           done
           sed -i 's|../shared/src/config_store.cpp \\|../shared/src/config_store.cpp \\\n\t../shared/src/shm_video_ring.cpp \\\n\tsrc/golive_streamer.cpp \\|' daemon/Makefile.ps4
+          sed -i 's|reinterpret_cast<wchar_t\*>(\([^)]*\))|\1|g' app/src/ps4_osk.cpp
+          sed -i 's|OrbisImeDialogResult|OrbisDialogResult|g' app/src/ps4_osk.cpp
+          sed -i 's|ORBIS_IME_DIALOG_END_STATUS_OK|0|g' app/src/ps4_osk.cpp
           cat <<'EOF' > daemon/src/audio_orbis.cpp
           #ifdef __ORBIS__
           #include "audio_mixer.hpp"
