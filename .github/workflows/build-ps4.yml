@@ -21,6 +21,8 @@ jobs:
   ps4-build:
     needs: host-tests
     runs-on: ubuntu-latest
+    env:
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
     steps:
       - uses: actions/checkout@v4
       - name: Install LLVM, OpenOrbis, GoldHEN SDK & unzip
@@ -52,6 +54,8 @@ jobs:
           sed -i 's|ORBIS_IME_TYPE_DEFAULT|ORBIS_TYPE_DEFAULT|g' app/src/ps4_osk.cpp
           sed -i 's|OrbisImeDialogResult|OrbisDialogResult|g' app/src/ps4_osk.cpp
           sed -i 's|ORBIS_IME_DIALOG_END_STATUS_OK|0|g' app/src/ps4_osk.cpp
+          sed -i 's|#include <Common.h>|extern "C" {\n#include <Common.h>|' plugin/src/goldhen_hooks.cpp
+          sed -i 's|#include <GoldHEN.h>|#include <GoldHEN.h>\n}|' plugin/src/goldhen_hooks.cpp
           cat <<'EOF' > daemon/src/audio_orbis.cpp
           #ifdef __ORBIS__
           #include "audio_mixer.hpp"
