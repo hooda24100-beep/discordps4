@@ -36,13 +36,61 @@ jobs:
           echo "Detected OO_PS4_TOOLCHAIN=$OO_DIR"
           echo "OO_PS4_TOOLCHAIN=$OO_DIR" >> $GITHUB_ENV
           echo "GOLDHEN_SDK=$HOME/goldhen_sdk" >> $GITHUB_ENV
-      - name: Patch PS4 Makefiles for OpenOrbis v0.5.4 C++17 sysroot
+      - name: Patch PS4 Makefiles & OpenOrbis AudioIn stub wrapper
         working-directory: discordps4
         run: |
           for mf in daemon/Makefile.ps4 app/Makefile.ps4 plugin/Makefile.ps4; do
             sed -i 's|-isystem $(OO_PS4_TOOLCHAIN)/include -isystem $(OO_PS4_TOOLCHAIN)/include/c++/v1|-isysroot $(OO_PS4_TOOLCHAIN) -D_GNU_SOURCE -isystem $(OO_PS4_TOOLCHAIN)/include/c++/v1 -isystem $(OO_PS4_TOOLCHAIN)/include -I$(OO_PS4_TOOLCHAIN)/include/stb|g' "$mf"
           done
           sed -i 's|../shared/src/config_store.cpp \\|../shared/src/config_store.cpp \\\n\t../shared/src/shm_video_ring.cpp \\\n\tsrc/golive_streamer.cpp \\|' daemon/Makefile.ps4
+          cat <<'EOF' > daemon/src/audio_orbis.cpp
+          #ifdef __ORBIS__
+          #include "audio_mixer.hpp"
+          #include <orbis/AudioOut.h>
+          #include <orbis/AudioIn.h>
+          #include <orbis/UserService.h>
+          #include <cstdint>
+
+          namespace discordps4 {
+          // OpenOrbis v0.5.4 declares AudioIn.h functions as void(void) stubs; cast to real Orbis ABI.
+          using FnAudioInOpen  = int32_t (*)(int32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+          using FnAudioInInput = int32_t (*)(int32_t, void*);
+          using FnAudioInClose = int32_t (*)(int32_t);
+
+          class OrbisVoiceAudioDevice {
+          public:
+              bool open() {
+                  sceAudioOutInit();
+                  sceAudioInInit();
+                  int32_t user_id = 0;
+                  sceUserServiceGetInitialUser(&user_id);
+                  out_handle_ = sceAudioOutOpen(user_id, ORBIS_AUDIO_OUT_PORT_TYPE_MAIN, 0,
+                                                kVoiceFrameSamples, kVoiceSampleRate,
+                                                ORBIS_AUDIO_OUT_PARAM_FORMAT_S16_STEREO);
+                  auto fn_open = reinterpret_cast<FnAudioInOpen>(&sceAudioInOpen);
+                  in_handle_ = fn_open(user_id, 0, 0, kVoiceFrameSamples, kVoiceSampleRate, 0);
+                  return out_handle_ >= 0;
+              }
+              void close() {
+                  if (out_handle_ >= 0) { sceAudioOutClose(out_handle_); out_handle_ = -1; }
+                  if (in_handle_ >= 0) {
+                      reinterpret_cast<FnAudioInClose>(&sceAudioInClose)(in_handle_);
+                      in_handle_ = -1;
+                  }
+              }
+              bool write_output(const int16_t* stereo_960) {
+                  return out_handle_ >= 0 && sceAudioOutOutput(out_handle_, const_cast<int16_t*>(stereo_960)) >= 0;
+              }
+              bool read_mic_mono(int16_t* mono_960) {
+                  return in_handle_ >= 0 && reinterpret_cast<FnAudioInInput>(&sceAudioInInput)(in_handle_, mono_960) >= 0;
+              }
+          private:
+              int32_t out_handle_ = -1;
+              int32_t in_handle_ = -1;
+          };
+          } // namespace discordps4
+          #endif
+          EOF
       - name: Build GoldHEN Plugin SDK static library
         run: make -C $GOLDHEN_SDK
       - name: Cross-compile discordd.elf
