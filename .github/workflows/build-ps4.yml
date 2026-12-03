@@ -1,0 +1,55 @@
+name: Build & Test DiscordPS4 (All 3 PS4 Components)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host build deps & unzip
+        run: |
+          sudo apt-get update && sudo apt-get install -y g++ make libssl-dev zlib1g-dev unzip
+          unzip -o discordps4_complete.zip
+      - name: Build and run all Phase 1-5 tests
+        working-directory: discordps4
+        run: make clean && make all test
+
+  ps4-build:
+    needs: host-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LLVM, OpenOrbis, GoldHEN SDK & unzip
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld curl tar git unzip
+          unzip -o discordps4_complete.zip
+          curl -L -o openorbis.tar.gz https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/latest/download/v0.5.3.tar.gz
+          mkdir -p $HOME/openorbis && tar -xzf openorbis.tar.gz -C $HOME/openorbis
+          git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git $HOME/goldhen_sdk
+          echo "OO_PS4_TOOLCHAIN=$HOME/openorbis" >> $GITHUB_ENV
+          echo "GOLDHEN_SDK=$HOME/goldhen_sdk" >> $GITHUB_ENV
+      - name: Build GoldHEN Plugin SDK static library
+        run: make -C $GOLDHEN_SDK
+      - name: Cross-compile discordd.elf
+        working-directory: discordps4
+        run: make -C daemon -f Makefile.ps4
+      - name: Cross-compile DiscordPS4.pkg
+        working-directory: discordps4
+        run: make -C app -f Makefile.ps4 pkg
+      - name: Cross-compile discord_overlay.prx
+        working-directory: discordps4
+        run: make -C plugin -f Makefile.ps4
+      - name: Upload PS4 Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: DiscordPS4-Complete-PS4-Binaries
+          path: |
+            discordps4/daemon/build_ps4/discordd.elf
+            discordps4/app/*.pkg
+            discordps4/plugin/build_ps4/discord_overlay.prx
+            discordps4/plugin/plugins.ini.example
