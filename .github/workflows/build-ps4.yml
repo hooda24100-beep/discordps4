@@ -36,6 +36,12 @@ jobs:
           echo "Detected OO_PS4_TOOLCHAIN=$OO_DIR"
           echo "OO_PS4_TOOLCHAIN=$OO_DIR" >> $GITHUB_ENV
           echo "GOLDHEN_SDK=$HOME/goldhen_sdk" >> $GITHUB_ENV
+      - name: Cross-compile zlib (libz.a) for PS4
+        run: |
+          git clone --depth 1 https://github.com/madler/zlib.git $HOME/zlib
+          cd $HOME/zlib
+          clang --target=x86_64-pc-freebsd12-elf -O2 -fPIC -isysroot $OO_PS4_TOOLCHAIN -isystem $OO_PS4_TOOLCHAIN/include -c adler32.c crc32.c deflate.c infback.c inffast.c inflate.c inftrees.c trees.c zutil.c compress.c uncompr.c
+          llvm-ar rcs $OO_PS4_TOOLCHAIN/lib/libz.a *.o
       - name: Patch PS4 Makefiles & OpenOrbis AudioIn stub wrapper
         working-directory: discordps4
         run: |
@@ -52,7 +58,6 @@ jobs:
           #include <cstdint>
 
           namespace discordps4 {
-          // OpenOrbis v0.5.4 declares AudioIn.h functions as void(void) stubs; cast to real Orbis ABI.
           using FnAudioInOpen  = int32_t (*)(int32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
           using FnAudioInInput = int32_t (*)(int32_t, void*);
           using FnAudioInClose = int32_t (*)(int32_t);
