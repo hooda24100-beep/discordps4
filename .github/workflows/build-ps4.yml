@@ -28,7 +28,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang lld curl tar git unzip
           unzip -o discordps4_complete.zip
-          curl -L -o openorbis.tar.gz https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/latest/download/v0.5.3.tar.gz
+          curl -fL -o openorbis.tar.gz https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz
           mkdir -p $HOME/openorbis && tar -xzf openorbis.tar.gz -C $HOME/openorbis
           git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git $HOME/goldhen_sdk
           echo "OO_PS4_TOOLCHAIN=$HOME/openorbis" >> $GITHUB_ENV
