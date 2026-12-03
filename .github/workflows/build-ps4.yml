@@ -40,7 +40,7 @@ jobs:
         working-directory: discordps4
         run: |
           for mf in daemon/Makefile.ps4 app/Makefile.ps4 plugin/Makefile.ps4; do
-            sed -i 's|-isystem $(OO_PS4_TOOLCHAIN)/include -isystem $(OO_PS4_TOOLCHAIN)/include/c++/v1|-isysroot $(OO_PS4_TOOLCHAIN) -D_POSIX_C_SOURCE=200809L -D__BSD_VISIBLE -isystem $(OO_PS4_TOOLCHAIN)/include/c++/v1 -isystem $(OO_PS4_TOOLCHAIN)/include -I$(OO_PS4_TOOLCHAIN)/include/stb|g' "$mf"
+            sed -i 's|-isystem $(OO_PS4_TOOLCHAIN)/include -isystem $(OO_PS4_TOOLCHAIN)/include/c++/v1|-isysroot $(OO_PS4_TOOLCHAIN) -D_GNU_SOURCE -isystem $(OO_PS4_TOOLCHAIN)/include/c++/v1 -isystem $(OO_PS4_TOOLCHAIN)/include -I$(OO_PS4_TOOLCHAIN)/include/stb|g' "$mf"
           done
           sed -i 's|../shared/src/config_store.cpp \\|../shared/src/config_store.cpp \\\n\t../shared/src/shm_video_ring.cpp \\\n\tsrc/golive_streamer.cpp \\|' daemon/Makefile.ps4
       - name: Build GoldHEN Plugin SDK static library
