@@ -26,12 +26,13 @@ jobs:
       - name: Install LLVM, OpenOrbis, GoldHEN SDK & unzip
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld curl tar git unzip
+          sudo apt-get install -y clang lld llvm curl tar git unzip
           unzip -o discordps4_complete.zip
           curl -fL -o openorbis.tar.gz https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz
           mkdir -p $HOME/openorbis && tar -xzf openorbis.tar.gz -C $HOME/openorbis
-          git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git $HOME/goldhen_sdk
           OO_DIR=$(dirname "$(find $HOME/openorbis -name link.x | head -n 1)")
+          chmod +x "$OO_DIR"/bin/linux/* || true
+          git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git $HOME/goldhen_sdk
           echo "Detected OO_PS4_TOOLCHAIN=$OO_DIR"
           echo "OO_PS4_TOOLCHAIN=$OO_DIR" >> $GITHUB_ENV
           echo "GOLDHEN_SDK=$HOME/goldhen_sdk" >> $GITHUB_ENV
